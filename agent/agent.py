@@ -17,7 +17,7 @@ agent = create_agent(
     response_format=Answer,
     checkpointer=InMemorySaver()
 )
-
+ 
 def run_conversation():
     config = {"configurable": {"thread_id": str(uuid4())}}
     question = HumanMessage(content="I would like to request a refund")
@@ -35,5 +35,5 @@ def run_conversation():
 
     print("\nthe job is done!")
 
-if __name__ == "__main__":
-    run_conversation()
+#if __name__ == "__main__":
+ #   run_conversation()
