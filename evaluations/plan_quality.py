@@ -15,11 +15,11 @@ from model import  eval_model
 from deepeval.evaluate.configs import AsyncConfig, CacheConfig, DisplayConfig
 from deepeval.metrics import PlanQualityMetric
 from deepeval.integrations.langchain import CallbackHandler
-from langchain_google_genai.chat_models import GoogleAPIError, GoogleRateLimitError
+from langchain_google_genai.chat_models import GoogleRateLimitError
 
 
-def _invoke_with_rate_limit_retry(golden_input: str, max_retries: int = 3):
-    for attempt in range(max_retries + 1):
+def _invoke_with_rate_limit_retry(golden_input: str, max_rate_limit_retries: int = 3):
+    for attempt in range(max_rate_limit_retries + 1):
         try:
             return agent.invoke(
                 {"messages": [{"role": "user", "content": golden_input}]},
@@ -28,18 +28,12 @@ def _invoke_with_rate_limit_retry(golden_input: str, max_retries: int = 3):
                     "callbacks": [CallbackHandler()],
                 },
             )
-        except (GoogleRateLimitError, GoogleAPIError) as exc:
-            is_rate_limit = isinstance(exc, GoogleRateLimitError) or "429" in str(exc)
-            is_unavailable = "503" in str(exc) or "UNAVAILABLE" in str(exc)
-            if not (is_rate_limit or is_unavailable) or attempt >= max_retries:
+        except GoogleRateLimitError as exc:
+            if attempt >= max_rate_limit_retries:
                 raise
             match = re.search(r"['\"]retryDelay['\"]:\s*['\"](\d+)s['\"]", str(exc))
-            if match:
-                wait_seconds = float(match.group(1)) + 2.0
-            else:
-                wait_seconds = 35.0 if is_rate_limit else 10.0 * (attempt + 1)
-            kind = "429 rate limit" if is_rate_limit else "503 unavailable"
-            print(f"[{kind}] gemini-3.5-flash-lite; waiting {wait_seconds:.0f}s before retry ({attempt + 1}/{max_retries})...")
+            wait_seconds = float(match.group(1)) + 2.0 if match else 35.0
+            print(f"[rate limit] gemini-3.5-flash-lite hit 429; waiting {wait_seconds:.0f}s before retry...")
             time.sleep(wait_seconds)
 
 
