@@ -27,16 +27,24 @@ class RateLimitedGeminiModel(GeminiModel):
     @staticmethod
     def _retry_wait_for(exc: Exception, attempt: int):
         msg = str(exc)
+        low = msg.lower()
         is_rate_limit = "429" in msg or "RESOURCE_EXHAUSTED" in msg
-        is_unavailable = "503" in msg or "UNAVAILABLE" in msg
-        if not (is_rate_limit or is_unavailable):
+        is_unavailable = any(code in msg for code in ("500", "502", "503", "504", "UNAVAILABLE"))
+        is_network = (
+            isinstance(exc, (TimeoutError, asyncio.TimeoutError, ConnectionError))
+            or any(tok in low for tok in ("timeout", "timed out", "connection", "disconnect", "reset"))
+        )
+        if not (is_rate_limit or is_unavailable or is_network):
             return None, None
         match = re.search(r"['\"]retryDelay['\"]:\s*['\"](\d+)s['\"]", msg)
         if match:
             wait = float(match.group(1)) + 2.0
+        elif is_rate_limit:
+            wait = min(60.0, 20.0 * (attempt + 1))
         else:
-            wait = 30.0 if is_rate_limit else 10.0 * (attempt + 1)
-        return ("429 rate limit" if is_rate_limit else "503 unavailable"), wait
+            wait = min(40.0, 8.0 * (attempt + 1))
+        kind = "429 rate limit" if is_rate_limit else ("503/5xx server error" if is_unavailable else "network/timeout")
+        return kind, wait
 
     def generate(self, *args, **kwargs):
         for attempt in range(self._max_retries + 1):
