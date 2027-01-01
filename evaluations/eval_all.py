@@ -148,8 +148,26 @@ def main():
     trace_metrics, single_turn_metrics = build_metrics()
     async_config = AsyncConfig(run_async=False)
     cache_config = CacheConfig(use_cache=False, write_cache=False)
-    display_config = DisplayConfig(inspect_after_run=False, display="failing")
-    error_config = ErrorConfig(ignore_errors=True, skip_on_missing_params=True)
+    # Keep the two evaluation runs independent so DeepEval prints two native
+    # reports: one for trajectory metrics and one for single-turn metrics.
+    trace_display_config = DisplayConfig(
+        inspect_after_run=False,
+        display="failing",
+        print_results=True,
+    )
+    single_turn_display_config = DisplayConfig(
+        inspect_after_run=False,
+        display="failing",
+        print_results=True,
+    )
+    trace_error_config = ErrorConfig(
+        ignore_errors=False,
+        skip_on_missing_params=True,
+    )
+    single_turn_error_config = ErrorConfig(
+        ignore_errors=True,
+        skip_on_missing_params=True,
+    )
     test_cases = []
     failed_inputs = []
 
@@ -158,10 +176,11 @@ def main():
         for idx, golden in enumerate(
             dataset.evals_iterator(
                 metrics=trace_metrics,
+                identifier="Refund Agent - Trace Metrics",
                 async_config=async_config,
                 cache_config=cache_config,
-                display_config=display_config,
-                error_config=error_config,
+                display_config=trace_display_config,
+                error_config=trace_error_config,
             )
         ):
             # Pace agent calls to stay under Gemini free-tier's 15 RPM limit.
@@ -211,10 +230,11 @@ def main():
             evaluate(
                 test_cases=test_cases,
                 metrics=single_turn_metrics,
+                identifier="Refund Agent - Single-Turn Metrics",
                 async_config=async_config,
                 cache_config=cache_config,
-                display_config=display_config,
-                error_config=error_config,
+                display_config=single_turn_display_config,
+                error_config=single_turn_error_config,
             )
         except Exception as exc:
             print(f"[error] Single-turn evaluate() encountered an error: {type(exc).__name__}: {exc}")
