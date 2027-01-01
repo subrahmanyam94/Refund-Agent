@@ -146,7 +146,7 @@ def main():
     from agent import agent
 
     trace_metrics, single_turn_metrics = build_metrics()
-    async_config = AsyncConfig(run_async=True, max_concurrent=1, throttle_value=4)
+    async_config = AsyncConfig(run_async=False)
     cache_config = CacheConfig(use_cache=False, write_cache=False)
     display_config = DisplayConfig(inspect_after_run=False, display="failing")
     error_config = ErrorConfig(ignore_errors=True, skip_on_missing_params=True)
